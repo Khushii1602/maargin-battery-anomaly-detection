@@ -1,15 +1,47 @@
-event_id,start_utc,end_utc,duration_min,mode,flagged_readings,mean_anomaly_score,min_batt_voltage_V,mean_batt_current_A,min_soc_pct,max_batt_temp_C,rule_flags
-1,2026-10-02 06:55:00+00:00,2026-10-02 07:08:00+00:00,14.0,NOMINAL,10,-0.13368,27.119,0.325,81.18,21.27,
-2,2026-10-05 12:54:00+00:00,2026-10-05 13:14:00+00:00,21.0,NOMINAL,12,-0.12979,27.042,0.165,79.35,21.41,
-3,2026-10-07 01:43:00+00:00,2026-10-07 01:55:00+00:00,13.0,NOMINAL,12,-0.13746,27.039,-0.378,79.76,20.91,
-4,2026-10-09 15:30:00+00:00,2026-10-09 18:18:00+00:00,169.0,NOMINAL,148,-0.14108,27.052,0.255,80.38,20.99,
-5,2026-10-10 12:25:00+00:00,2026-10-10 12:45:00+00:00,21.0,NOMINAL,16,-0.12831,27.01,1.341,78.37,21.12,
-6,2026-10-11 15:38:00+00:00,2026-10-11 15:52:00+00:00,15.0,NOMINAL,13,-0.13681,26.981,-0.223,78.04,20.86,
-7,2026-10-11 18:42:00+00:00,2026-10-11 19:02:00+00:00,21.0,NOMINAL,14,-0.12943,26.949,1.043,77.23,20.78,
-8,2026-10-12 01:18:00+00:00,2026-10-12 01:36:00+00:00,19.0,NOMINAL,14,-0.13485,26.884,-2.413,77.07,20.66,
-9,2026-10-12 16:48:00+00:00,2026-10-12 17:21:00+00:00,34.0,NOMINAL,34,-0.141,26.521,5.502,71.21,21.97,
-10,2026-10-12 18:13:00+00:00,2026-10-12 18:27:00+00:00,15.0,NOMINAL,15,-0.12406,27.106,3.586,81.23,19.81,
-11,2026-10-12 19:48:00+00:00,2026-10-12 20:02:00+00:00,15.0,NOMINAL,12,-0.11768,27.177,3.537,83.19,19.62,
-12,2026-10-14 11:55:00+00:00,2026-10-14 12:21:00+00:00,27.0,NOMINAL,23,-0.12616,26.874,1.972,75.8,21.09,
-13,2026-10-15 05:35:00+00:00,2026-10-15 05:55:00+00:00,21.0,NOMINAL,20,-0.12793,26.874,0.955,75.61,20.81,
-14,2026-10-15 08:54:00+00:00,2026-10-15 09:07:00+00:00,14.0,NOMINAL,14,-0.14134,26.817,-0.698,74.64,21.21,
+event_id,start_utc,end_utc,duration_min,mode,flagged_readings,mean_anomaly_score,min_batt_voltage_V,mean_batt_current_A,min_soc_pct,max_batt_temp_C,rule_flags,suspected_cause,severity,ml_flagged_readings,engineering_flagged_readings,detection_source
+1,2026-09-29 08:01:00+00:00,2026-09-29 08:01:00+00:00,1.0,NOMINAL,1,0.02841,32.074,-1.822,88.5,14.58,battery_voltage_high,Possible charging regulation anomaly,High (provisional),0,1,Engineering
+2,2026-09-29 08:15:00+00:00,2026-09-29 08:22:00+00:00,8.0,NOMINAL,3,-0.04193,25.024,0.192,89.88,16.36,battery_voltage_high;battery_voltage_low,Voltage sag; inspect discharge and measurement integrity; Possible charging regulation anomaly,High (provisional),1,2,ML + Engineering
+3,2026-09-29 13:36:00+00:00,2026-09-29 13:47:00+00:00,12.0,NOMINAL,10,-0.1283,27.537,0.285,81.36,20.0,,Multivariate deviation; requires review,Medium (provisional),10,0,ML
+4,2026-10-02 06:55:00+00:00,2026-10-02 07:11:00+00:00,17.0,NOMINAL,14,-0.13164,27.107,0.34,81.18,21.27,,Multivariate deviation; requires review,Medium (provisional),14,0,ML
+5,2026-10-04 03:43:00+00:00,2026-10-04 03:55:00+00:00,13.0,NOMINAL,12,-0.12912,27.414,-2.877,81.33,20.79,,Multivariate deviation; requires review,Medium (provisional),12,0,ML
+6,2026-10-05 13:09:00+00:00,2026-10-05 13:23:00+00:00,15.0,NOMINAL,11,-0.13183,27.317,-3.166,79.35,21.41,,Multivariate deviation; requires review,Medium (provisional),11,0,ML
+7,2026-10-07 01:43:00+00:00,2026-10-07 01:57:00+00:00,15.0,NOMINAL,15,-0.13662,27.039,-0.475,79.57,20.91,,Multivariate deviation; requires review,Medium (provisional),15,0,ML
+8,2026-10-07 09:29:00+00:00,2026-10-07 10:01:00+00:00,33.0,NOMINAL,28,-0.08857,27.114,0.597,81.24,36.8,battery_temp_high,Abnormal heating; inspect thermal control,High (provisional),6,27,ML + Engineering
+9,2026-10-07 10:33:00+00:00,2026-10-07 12:00:00+00:00,88.0,NOMINAL,88,-0.07439,27.103,0.126,81.39,41.65,battery_temp_high,Abnormal heating; inspect thermal control,High (provisional),10,88,ML + Engineering
+10,2026-10-08 01:46:00+00:00,2026-10-08 01:57:00+00:00,12.0,NOMINAL,11,-0.12496,27.346,-3.031,80.36,20.71,,Multivariate deviation; requires review,Medium (provisional),11,0,ML
+11,2026-10-09 15:30:00+00:00,2026-10-09 18:18:00+00:00,169.0,NOMINAL,158,-0.14467,27.052,0.318,80.38,20.99,,Multivariate deviation; requires review,Medium (provisional),158,0,ML
+12,2026-10-10 12:25:00+00:00,2026-10-10 12:56:00+00:00,32.0,NOMINAL,27,-0.12429,27.0,0.527,78.37,21.12,,Multivariate deviation; requires review,Medium (provisional),27,0,ML
+13,2026-10-11 15:38:00+00:00,2026-10-11 15:52:00+00:00,15.0,NOMINAL,15,-0.13908,26.961,0.29,77.8,20.86,,Multivariate deviation; requires review,Medium (provisional),15,0,ML
+14,2026-10-11 18:42:00+00:00,2026-10-11 19:12:00+00:00,31.0,NOMINAL,26,-0.12438,26.932,0.641,77.23,20.78,,Multivariate deviation; requires review,Medium (provisional),26,0,ML
+15,2026-10-11 20:15:00+00:00,2026-10-11 20:47:00+00:00,33.0,NOMINAL,28,-0.12304,26.876,0.522,75.95,21.06,,Multivariate deviation; requires review,Medium (provisional),28,0,ML
+16,2026-10-12 01:18:00+00:00,2026-10-12 01:35:00+00:00,18.0,NOMINAL,18,-0.13355,26.884,-2.591,77.07,20.66,,Multivariate deviation; requires review,Medium (provisional),18,0,ML
+17,2026-10-12 09:14:00+00:00,2026-10-12 09:23:00+00:00,10.0,NOMINAL,10,-0.13127,27.0,-0.541,79.55,20.77,,Multivariate deviation; requires review,Medium (provisional),10,0,ML
+18,2026-10-12 16:48:00+00:00,2026-10-12 17:30:00+00:00,43.0,NOMINAL,43,-0.13931,26.521,3.491,71.21,21.97,,Multivariate deviation; requires review,Medium (provisional),43,0,ML
+19,2026-10-12 18:13:00+00:00,2026-10-12 18:28:00+00:00,16.0,NOMINAL,16,-0.12377,27.106,3.579,80.98,20.02,,Multivariate deviation; requires review,Medium (provisional),16,0,ML
+20,2026-10-12 18:47:00+00:00,2026-10-12 19:06:00+00:00,20.0,NOMINAL,17,-0.12664,26.841,-2.005,75.13,20.75,,Multivariate deviation; requires review,Medium (provisional),17,0,ML
+21,2026-10-13 01:18:00+00:00,2026-10-13 01:28:00+00:00,11.0,NOMINAL,11,-0.12456,27.301,-3.359,78.04,20.24,,Multivariate deviation; requires review,Medium (provisional),11,0,ML
+22,2026-10-13 05:34:00+00:00,2026-10-13 05:48:00+00:00,15.0,NOMINAL,12,-0.12572,27.013,3.57,79.6,20.3,,Multivariate deviation; requires review,Medium (provisional),12,0,ML
+23,2026-10-13 05:57:00+00:00,2026-10-13 06:15:00+00:00,19.0,NOMINAL,17,-0.12731,26.915,-1.834,76.47,21.07,,Multivariate deviation; requires review,Medium (provisional),17,0,ML
+24,2026-10-13 12:20:00+00:00,2026-10-13 12:35:00+00:00,16.0,NOMINAL,10,-0.13256,26.994,-1.241,78.63,20.67,,Multivariate deviation; requires review,Medium (provisional),10,0,ML
+25,2026-10-13 20:18:00+00:00,2026-10-13 20:31:00+00:00,14.0,NOMINAL,10,-0.13269,26.989,-1.245,78.7,21.04,,Multivariate deviation; requires review,Medium (provisional),10,0,ML
+26,2026-10-13 23:25:00+00:00,2026-10-13 23:45:00+00:00,21.0,NOMINAL,11,-0.12895,27.03,-1.937,79.15,20.66,,Multivariate deviation; requires review,Medium (provisional),11,0,ML
+27,2026-10-14 01:05:00+00:00,2026-10-14 01:22:00+00:00,18.0,NOMINAL,14,-0.12786,26.994,-1.75,78.76,20.99,,Multivariate deviation; requires review,Medium (provisional),14,0,ML
+28,2026-10-14 11:55:00+00:00,2026-10-14 12:33:00+00:00,39.0,NOMINAL,39,-0.12506,26.835,0.481,75.48,21.09,,Multivariate deviation; requires review,Medium (provisional),39,0,ML
+29,2026-10-14 13:49:00+00:00,2026-10-14 14:06:00+00:00,18.0,NOMINAL,14,-0.12821,26.927,-1.907,77.32,20.62,,Multivariate deviation; requires review,Medium (provisional),14,0,ML
+30,2026-10-14 15:24:00+00:00,2026-10-14 15:43:00+00:00,20.0,NOMINAL,12,-0.12844,26.985,-2.115,78.1,20.87,,Multivariate deviation; requires review,Medium (provisional),12,0,ML
+31,2026-10-14 18:36:00+00:00,2026-10-14 18:54:00+00:00,19.0,NOMINAL,14,-0.12778,26.969,-2.324,77.76,21.12,,Multivariate deviation; requires review,Medium (provisional),14,0,ML
+32,2026-10-14 21:44:00+00:00,2026-10-14 21:56:00+00:00,13.0,NOMINAL,10,-0.13374,26.994,-0.669,78.07,21.0,,Multivariate deviation; requires review,Medium (provisional),10,0,ML
+33,2026-10-15 00:56:00+00:00,2026-10-15 01:16:00+00:00,21.0,NOMINAL,16,-0.12477,26.944,-1.496,78.18,20.81,,Multivariate deviation; requires review,Medium (provisional),16,0,ML
+34,2026-10-15 02:32:00+00:00,2026-10-15 02:43:00+00:00,12.0,NOMINAL,10,-0.13174,26.971,-0.634,78.23,20.72,,Multivariate deviation; requires review,Medium (provisional),10,0,ML
+35,2026-10-15 04:08:00+00:00,2026-10-15 04:28:00+00:00,21.0,NOMINAL,16,-0.12461,26.94,-1.972,77.9,21.07,,Multivariate deviation; requires review,Medium (provisional),16,0,ML
+36,2026-10-15 05:35:00+00:00,2026-10-15 06:05:00+00:00,31.0,NOMINAL,30,-0.12678,26.837,-0.25,75.3,20.81,,Multivariate deviation; requires review,Medium (provisional),30,0,ML
+37,2026-10-15 07:20:00+00:00,2026-10-15 07:39:00+00:00,20.0,NOMINAL,13,-0.13019,26.972,-2.865,77.18,20.81,,Multivariate deviation; requires review,Medium (provisional),13,0,ML
+38,2026-10-15 08:54:00+00:00,2026-10-15 09:15:00+00:00,22.0,NOMINAL,21,-0.13603,26.817,-1.613,74.64,21.21,,Multivariate deviation; requires review,Medium (provisional),21,0,ML
+39,2026-10-15 10:28:00+00:00,2026-10-15 10:39:00+00:00,12.0,NOMINAL,12,-0.12897,26.926,1.097,76.68,20.98,,Multivariate deviation; requires review,Medium (provisional),12,0,ML
+40,2026-10-15 13:43:00+00:00,2026-10-15 14:01:00+00:00,19.0,NOMINAL,13,-0.12986,26.991,-2.237,77.67,20.94,,Multivariate deviation; requires review,Medium (provisional),13,0,ML
+41,2026-10-15 15:17:00+00:00,2026-10-15 15:38:00+00:00,22.0,NOMINAL,16,-0.12624,26.953,-1.146,77.67,20.61,,Multivariate deviation; requires review,Medium (provisional),16,0,ML
+42,2026-10-15 16:53:00+00:00,2026-10-15 17:12:00+00:00,20.0,NOMINAL,15,-0.12827,26.95,-1.449,77.57,20.92,,Multivariate deviation; requires review,Medium (provisional),15,0,ML
+43,2026-10-15 18:28:00+00:00,2026-10-15 18:48:00+00:00,21.0,NOMINAL,15,-0.12591,26.94,-1.41,77.76,20.96,,Multivariate deviation; requires review,Medium (provisional),15,0,ML
+44,2026-10-15 20:03:00+00:00,2026-10-15 20:23:00+00:00,21.0,NOMINAL,16,-0.12702,26.956,-1.574,77.64,20.95,,Multivariate deviation; requires review,Medium (provisional),16,0,ML
+45,2026-10-15 21:42:00+00:00,2026-10-15 21:59:00+00:00,18.0,NOMINAL,12,-0.13093,26.941,-2.679,77.92,21.05,,Multivariate deviation; requires review,Medium (provisional),12,0,ML
+46,2026-10-15 23:16:00+00:00,2026-10-15 23:35:00+00:00,20.0,NOMINAL,15,-0.12621,26.951,-1.444,77.66,20.85,,Multivariate deviation; requires review,Medium (provisional),15,0,ML

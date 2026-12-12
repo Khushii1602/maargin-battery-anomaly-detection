@@ -1,9 +1,11 @@
-﻿.venv/
-venv/
-env/
 __pycache__/
-*.py[cod]
+*.pyc
 .ipynb_checkpoints/
+.venv/
+venv/
+.env
 .vscode/
 .DS_Store
 Thumbs.db
+data/processed/
+data/raw/

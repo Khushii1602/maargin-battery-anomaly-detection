@@ -12,6 +12,7 @@ warnings.filterwarnings('ignore')
 
 ROOT = Path(__file__).resolve().parent
 RAW = ROOT / 'data' / 'raw'
+if not (RAW / 'telemetry.csv').exists() and (ROOT / 'telemetry.csv').exists(): RAW = ROOT
 OUT = ROOT / 'outputs'
 RESULTS = OUT / 'results'
 FIGURES = OUT / 'figures'
@@ -54,19 +55,33 @@ df['hour_cos'] = np.cos(2*np.pi*df['timestamp_utc'].dt.hour/24)
 df['minute_sin'] = np.sin(2*np.pi*df['timestamp_utc'].dt.minute/60)
 df['minute_cos'] = np.cos(2*np.pi*df['timestamp_utc'].dt.minute/60)
 sensors = ['batt_voltage_V','batt_current_A','batt_temp_C','soc_pct','solar_array_current_A','panel_temp_C']
+# Reset history at telemetry gaps and firmware transition.
+segment = (df.timestamp_utc.diff().ne(pd.Timedelta(minutes=1)) | df.timestamp_utc.ge(pd.Timestamp('2026-09-23 00:05',tz='UTC')).ne(df.timestamp_utc.shift().ge(pd.Timestamp('2026-09-23 00:05',tz='UTC')))).cumsum()
 for c in sensors:
-    for lag in (1,5,15): df[f'{c}_lag_{lag}'] = df[c].shift(lag)
-    prev = df[c].shift(1)
+    grouped = df.groupby(segment)[c]
+    for lag in (1,5,15):
+        df[f'{c}_lag_{lag}'] = grouped.shift(lag)
+        df[f'{c}_diff_{lag}'] = grouped.diff(lag)
     for w in (5,15,60):
-        df[f'{c}_rolling_mean_{w}'] = prev.rolling(w, min_periods=max(2, w//5)).mean()
-        df[f'{c}_rolling_std_{w}'] = prev.rolling(w, min_periods=max(3, w//5)).std()
-    for lag in (1,5,15): df[f'{c}_diff_{lag}'] = df[c].diff(lag)
+        df[f'{c}_rolling_mean_{w}'] = grouped.transform(lambda x: x.shift(1).rolling(w,min_periods=max(2,w//5)).mean())
+        df[f'{c}_rolling_std_{w}'] = grouped.transform(lambda x: x.shift(1).rolling(w,min_periods=max(3,w//5)).std())
 df['voltage_current_product'] = df['batt_voltage_V'] * df['batt_current_A']
 df['battery_panel_temp_diff'] = df['batt_temp_C'] - df['panel_temp_C']
 df['abs_batt_current_A'] = df['batt_current_A'].abs()
+post_firmware = df['timestamp_utc'] >= pd.Timestamp('2026-09-23 00:05:00', tz='UTC')
+df['discharge_current_A'] = df['batt_current_A'].clip(lower=0).where(post_firmware)
+df['charge_current_A'] = (-df['batt_current_A'].clip(upper=0)).where(post_firmware)
+df['discharge_power_W'] = df['batt_voltage_V'] * df['discharge_current_A']
+df['charge_power_W'] = df['batt_voltage_V'] * df['charge_current_A']
+df['is_eclipse'] = df['eclipse_flag'].eq(1).astype(int)
+df['is_sunlight'] = df['eclipse_flag'].eq(0).astype(int)
+df['soc_change_5min'] = df.groupby(segment)['soc_pct'].diff(5)
+df['soc_change_15min'] = df.groupby(segment)['soc_pct'].diff(15)
+df['thermal_rate_5min'] = df.groupby(segment)['batt_temp_C'].diff(5) / 5
+
 
 # Do not use raw calendar counters or the categorical operating mode as model inputs.
-exclude = {'timestamp_utc','mode','hour','minute','day','month','day_of_week'}
+exclude = {'timestamp_utc','mode','hour','minute','day','month','day_of_week','hour_sin','hour_cos','minute_sin','minute_cos'}
 feature_cols = [c for c in df.select_dtypes(include=np.number).columns if c not in exclude]
 # Remove near-constant and overwhelmingly-missing features using training data only.
 train_mask = (df.timestamp_utc >= TRAIN_START) & (df.timestamp_utc < TRAIN_END)
@@ -134,13 +149,33 @@ for name, mask in checks.items():
     test.loc[mask, 'rule_flags'] = test.loc[mask, 'rule_flags'].apply(lambda s: (s+';'+name).strip(';'))
 
 # 6. Merge consecutive model flags into candidate events (gaps <= 5 minutes).
-flagged = test[test.is_anomaly == 1].sort_values('timestamp_utc').copy()
+# Hybrid anomaly detection: ML + engineering guardrails
+test['ml_flag'] = test['is_anomaly'].eq(1)
+
+test['engineering_flag'] = (
+    test['rule_flags'].str.contains(
+        'battery_voltage_low|battery_voltage_high|'
+        'battery_soc_low|battery_temp_high',
+        regex=True,
+        na=False
+    )
+)
+
+test['sensor_fault_flag'] = test['batt_temp_C'].isna()
+
+test['hybrid_anomaly'] = (
+    test['ml_flag'] | test['engineering_flag']
+).astype(int)
+
+flagged = test[
+    test['hybrid_anomaly'] == 1
+].sort_values('timestamp_utc').copy()
 events=[]
 if not flagged.empty:
     flagged['gap_min'] = flagged.timestamp_utc.diff().dt.total_seconds().div(60)
     flagged['event_group'] = (flagged.gap_min.isna() | (flagged.gap_min > 5) | (flagged['mode'] != flagged['mode'].shift())).cumsum()
     for gid, g in flagged.groupby('event_group'):
-        if len(g) < 10: continue
+        if len(g) < 10 and not g.engineering_flag.any(): continue
         start, end = g.timestamp_utc.min(), g.timestamp_utc.max()
         duration = (end-start).total_seconds()/60 + 1
         mean_score = float(g.anomaly_score.mean())
@@ -148,17 +183,26 @@ if not flagged.empty:
         event = {'event_id':len(events)+1,'start_utc':start,'end_utc':end,'duration_min':round(duration,1),'mode':mode,'flagged_readings':len(g),'mean_anomaly_score':round(mean_score,5),
                  'min_batt_voltage_V':round(g.batt_voltage_V.min(),3),'mean_batt_current_A':round(g.batt_current_A.mean(),3),'min_soc_pct':round(g.soc_pct.min(),2),'max_batt_temp_C':round(g.batt_temp_C.max(),2) if g.batt_temp_C.notna().any() else np.nan,
                  'rule_flags':';'.join(sorted({x for v in g.rule_flags for x in v.split(';') if x}))}
+        causes = {'battery_temp_high':'Abnormal heating; inspect thermal control', 'battery_voltage_low':'Voltage sag; inspect discharge and measurement integrity', 'battery_voltage_high':'Possible charging regulation anomaly', 'battery_soc_low':'Low reported charge; inspect energy balance'}
+        matched = [description for flag, description in causes.items() if flag in event['rule_flags']]
+        event['suspected_cause'] = '; '.join(matched) or 'Multivariate deviation; requires review'
+        event['severity'] = 'High (provisional)' if matched else 'Medium (provisional)'
+        event['ml_flagged_readings'] = int(g.ml_flag.sum())
+        event['engineering_flagged_readings'] = int(g.engineering_flag.sum())
+        event['detection_source'] = 'ML + Engineering' if g.ml_flag.any() and g.engineering_flag.any() else ('Engineering' if g.engineering_flag.any() else 'ML')
         events.append(event)
 events_df=pd.DataFrame(events)
 
 # 7. Export transparent outputs.
 train_scores_df = pd.concat(train_score_frames, ignore_index=True) if train_score_frames else pd.DataFrame()
 mode_summary = test.groupby('mode').agg(readings=('is_anomaly','size'), scored_readings=('anomaly_score','count'), anomalies=('is_anomaly','sum'), anomaly_rate_pct=('is_anomaly',lambda s: 100*s.mean()), mean_score=('anomaly_score','mean')).reset_index()
+mode_summary = mode_summary.merge(test.groupby('mode').agg(engineering_alerts=('engineering_flag','sum'), hybrid_alerts=('hybrid_anomaly','sum'), invalid_temperature=('sensor_fault_flag','sum')).reset_index(),on='mode')
 mode_summary['model_status'] = np.where(mode_summary['scored_readings'] > 0, 'scored', 'not_scored_no_post_change_baseline')
 mode_summary.to_csv(RESULTS/'detection_summary_by_mode.csv',index=False)
 daily_summary = test.assign(date=test.timestamp_utc.dt.floor('D')).groupby(['date','mode']).agg(readings=('batt_voltage_V','size'), anomaly_rate_pct=('is_anomaly',lambda s:100*s.mean()), batt_voltage_median=('batt_voltage_V','median'), batt_current_median=('batt_current_A','median'), batt_temp_median=('batt_temp_C','median'), soc_median=('soc_pct','median'), solar_current_median=('solar_array_current_A','median')).reset_index()
 daily_summary.to_csv(RESULTS/'daily_detection_trends.csv',index=False)
 test.to_csv(RESULTS/'detection_scores.csv',index=False)
+test.loc[test.sensor_fault_flag,['timestamp_utc','mode','rule_flags']].to_csv(RESULTS/'sensor_quality_alerts.csv',index=False)
 flagged.to_csv(RESULTS/'flagged_readings.csv',index=False)
 events_df.to_csv(RESULTS/'candidate_events.csv',index=False)
 train_scores_df.to_csv(RESULTS/'training_baseline_scores.csv',index=False)
@@ -195,3 +239,15 @@ print(daily_summary[daily_summary['mode']=='NOMINAL'].tail(10).round(3).to_strin
 print('\nCANDIDATE EVENTS')
 print(events_df.to_string(index=False) if not events_df.empty else 'No events met minimum duration rule')
 print('\nOUTPUTS',RESULTS,FIGURES,MODELS)
+# Persistent monitoring, matched by nominal eclipse regime.
+baseline = train[(train['mode']=='NOMINAL') & (train.timestamp_utc>=MODEL_BASELINE_START) & (train.known_labelled_event==0) & (train.eclipse_flag==1)]
+monitor = test[(test['mode']=='NOMINAL') & (test.eclipse_flag==1)]
+bv, bs = baseline.batt_voltage_V.median(), baseline.soc_pct.median()
+health = monitor.groupby(monitor.timestamp_utc.dt.floor('D')).agg(readings=('batt_voltage_V','size'),voltage_median=('batt_voltage_V','median'),soc_median=('soc_pct','median'),current_median=('batt_current_A','median')).rename_axis('date').asfreq('D').reset_index()
+health['voltage_drop_V']=bv-health.voltage_median
+health['soc_drop_pct_points']=bs-health.soc_median
+health['daily_warning']=(health.voltage_drop_V>.30)&(health.soc_drop_pct_points>2)&(health.readings>=100)
+health['persistent_warning']=health.daily_warning.rolling(3,min_periods=3).sum().eq(3)
+health.to_csv(RESULTS/'persistent_battery_health.csv',index=False)
+print('PERSISTENT BATTERY HEALTH MONITORING',bv,bs)
+print(health.round(3).to_string(index=False))

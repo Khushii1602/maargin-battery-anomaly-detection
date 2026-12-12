@@ -1,300 +1,121 @@
-# \# Satellite Battery Anomaly Detection
+# Satellite Battery Anomaly Detection
 
-# 
+Maargin AI/ML internship take-home assignment · Khushi Jha
 
-# Maargin AI/ML Internship – Take-Home Assignment
+A hybrid telemetry monitoring pipeline for identifying transient battery anomalies and persistent changes in battery health. The approach combines mode-specific Isolation Forest models, engineering checks and operational context to produce an interpretable event register for satellite operators.
 
-# 
+## Results at a glance
 
-# \*\*Author:\*\* Khushi Jha
+| Metric | Result |
+| :--- | ---: |
+| Total telemetry readings | 60,960 |
+| Detection-period readings | 26,220 |
+| Engineered features | 88 |
+| Hybrid flagged readings | 3,052 |
+| Candidate events | 46 |
+| High / medium severity candidates | 4 / 42 |
+| Invalid temperature readings | 15 |
 
-# 
+All events and severity assignments are provisional, not confirmed faults.
 
-# \## Project Overview
+## Methodology
 
-# 
+1. **Preprocessing:** identify invalid measurements, preserve telemetry gaps and account for operational changes.
+2. **Feature engineering:** construct gap-aware lag, difference, rolling-statistic and physics-informed features.
+3. **Baseline selection:** use clean post-firmware development samples, separated by operating mode.
+4. **Detection:** combine mode-specific Isolation Forest scores with engineering threshold checks.
+5. **Event aggregation:** consolidate flagged readings into candidate events and assign provisional severity.
+6. **Interpretation:** compare event measurements with matched operating regimes and monitor persistent eclipse-specific voltage and state-of-charge changes.
 
-# This project develops a hybrid anomaly detection framework for satellite battery telemetry using machine learning, engineering rules, operational context and persistent battery health monitoring.
+The development period is September 1–25, 2026; the detection period is September 26–October 15, 2026. Telemetry is sampled at one-minute intervals. The final ML models use post-firmware development data; SAFE mode is not ML-scored because a suitable baseline is unavailable.
 
-# 
+## Findings
 
-# The objective is to identify abnormal battery behaviour, investigate potential causes and provide actionable recommendations for satellite operators.
+| Date (UTC) | Observation |
+| :--- | :--- |
+| Sep 29 | Voltage excursions, including 32.074 V and 25.024 V |
+| Oct 7 | Thermal excursions reaching 41.65 °C |
+| Oct 9 | Sustained multivariate deviation after a documented reboot; causality unconfirmed |
+| Oct 12 | Sustained discharge event with voltage reaching 26.521 V and SOC reaching 71.21% |
+| Oct 15 | Recurring deviations potentially associated with orbital conditions |
 
-# 
+Persistent battery-health warnings occurred on nine consecutive days, October 7–15. By October 15, median eclipse voltage had declined by 0.607 V and median SOC by 4.32 percentage points relative to the reference baseline, while median discharge current remained relatively stable.
 
-# \## Dataset
+![Battery health by operating regime](outputs/figures/battery_health_by_regime.png)
 
-# 
+Additional visualizations: [Telemetry overview](outputs/figures/battery_telemetry_detection_period.png) · [Mode-specific anomaly scores](outputs/figures/mode_specific_anomaly_scores.png).
 
-# \- Total telemetry readings: 60,960
+## Historical validation
 
-# \- Development period: September 1–25, 2026
+| Proxy metric | Isolation Forest | Robust Z-score |
+| :--- | ---: | ---: |
+| Event coverage | 2/2 | 0/2 |
+| Point-level precision | 3.57% | 0% |
+| Point-level recall | 4.60% | 0% |
+| F1-score | 0.0402 | 0 |
+| ROC-AUC | 0.6499 | 0.6193 |
+| Unlabelled flag rate | 2.17% | 0.02% |
 
-# \- Detection period: September 26–October 15, 2026
+These results describe a separate historical proxy experiment, not the accuracy of the final post-firmware model. Only two labelled historical events are available, and unlabelled readings are not verified negatives. Low point-level recall remains a limitation.
 
-# \- Sampling frequency: One minute
+A subsystem-specific detector was also tested and rejected: it missed the historical power event, while combining it with the historical Isolation Forest increased the unlabelled alert rate without improving event coverage.
 
-# \- Engineered features: 88
+## Repository structure
 
-# 
+```text
+.
+├── data/raw/                 # Original assignment inputs (provided separately)
+├── notebooks/                # EDA, preprocessing, features and final workflow
+├── outputs/
+│   ├── figures/              # Diagnostic visualizations
+│   ├── models/               # Trained estimators
+│   └── results/              # Event register, scores and validation
+├── report/                   # Technical report
+├── run_model.py              # Canonical detection pipeline
+├── validate_model.py         # Historical proxy validation
+├── validate_subsystems.py    # Alternative detector experiment
+├── explain_events.py         # Regime-matched event explanations
+└── requirements.txt
+```
 
-# \## Methodology
+## Reproduce the analysis
 
-# 
+Clone the repository and install dependencies:
 
-# 1\. Exploratory data analysis and operational context review.
+```bash
+git clone https://github.com/Khushii1602/maargin-battery-anomaly-detection.git
+cd maargin-battery-anomaly-detection
+python -m pip install -r requirements.txt
+```
 
-# 2\. Missing-value handling and invalid sensor reading identification.
+Place the original assignment files (`telemetry.csv`, `labels_train.csv`, `ops_notes.md`) in `data/raw/`. The supplied inputs are excluded from the current repository tree as a redistribution precaution.
 
-# 3\. Gap-aware temporal and physics-informed feature engineering.
+Run from the repository root:
 
-# 4\. Firmware-aware baseline selection.
+```bash
+python run_model.py
+python validate_model.py
+python validate_subsystems.py
+python explain_events.py
+```
 
-# 5\. Mode-specific Isolation Forest models.
+The fourth notebook also runs the canonical scripts in sequence. The scripts are the authoritative final implementation. Dependencies are currently unpinned.
 
-# 6\. Engineering threshold-based anomaly detection.
+## Deliverables
 
-# 7\. Event aggregation and provisional severity classification.
+| Artifact | Description |
+| :--- | :--- |
+| [Technical report](report/Khushi_Jha_Maargin_Report.docx) | Methodology, findings, event register and operator recommendations |
+| [Candidate events](outputs/results/candidate_events.csv) | Start/end times, severity and suspected causes |
+| [Event explanations](outputs/results/event_explanations.csv) | Regime-matched descriptive evidence |
+| [Persistent battery health](outputs/results/persistent_battery_health.csv) | Daily eclipse-specific health indicators |
+| [Validation summary](outputs/results/validation_summary.csv) | Historical event coverage and alert rates |
+| [Sensor quality alerts](outputs/results/sensor_quality_alerts.csv) | Invalid sensor readings |
 
-# 8\. Persistent battery health monitoring.
+## Limitations and operational use
 
-# 9\. Regime-matched event explainability.
+Detection-period labels are unavailable, and exploratory refinements were informed by inspection of detection-period outputs. The final results therefore do not constitute an independent performance evaluation. Engineering thresholds are provisional; regime-matched deviations are descriptive, not causal attribution. Orbital phase, telemetry calibration and operating changes may influence the observed patterns.
 
-# 
+The recommended next steps are to investigate voltage regulation and thermal control, review reboot-related telemetry, compare matched orbital conditions, and assess battery energy balance and capacity. Operator-confirmed labels would support subsequent validation and threshold calibration.
 
-# \## Project Structure
-
-# 
-
-# \- `data/raw/` — Original telemetry, historical labels and operational notes.
-
-# \- `data/processed/` — Intermediate preprocessing outputs.
-
-# \- `notebooks/` — Exploratory analysis, preprocessing, feature engineering and final detection workflow.
-
-# \- `outputs/figures/` — Generated visualizations.
-
-# \- `outputs/results/` — Detection results, event explanations and validation summaries.
-
-# \- `outputs/models/` — Trained Isolation Forest models.
-
-# \- `report/` — Technical report.
-
-# \- `run\_model.py` — Canonical anomaly detection pipeline.
-
-# \- `validate\_model.py` — Historical validation and statistical baseline comparison.
-
-# \- `validate\_subsystems.py` — Alternative detector experiment.
-
-# \- `explain\_events.py` — Event-level explanation and suspected cause analysis.
-
-# 
-
-# \## Installation
-
-# 
-
-# Clone the repository:
-
-# 
-
-# ```bash
-
-# git clone https://github.com/Khushii1602/maargin-battery-anomaly-detection.git
-
-# cd maargin-battery-anomaly-detection
-
-# pip install -r requirements.txt
-
-# ```
-
-# 
-
-# Place the original assignment data in `data/raw/`:
-
-# 
-
-# \- telemetry.csv
-
-# \- labels\_train.csv
-
-# \- ops\_notes.md
-
-# 
-
-# \## Reproduce the Results
-
-# 
-
-# Execute the following commands from the project root:
-
-# 
-
-# ```bash
-
-# python run\_model.py
-
-# python validate\_model.py
-
-# python validate\_subsystems.py
-
-# python explain\_events.py
-
-# ```
-
-# 
-
-# Notebook 04 also executes the canonical scripts in sequence. The Python scripts are the authoritative implementation of the final model.
-
-# 
-
-# \## Key Findings
-
-# 
-
-# | Metric | Result |
-
-# |---|---:|
-
-# | Detection-period readings | 26,220 |
-
-# | Engineered features | 88 |
-
-# | Hybrid flagged readings | 3,052 |
-
-# | Candidate anomaly events | 46 |
-
-# | High-severity candidate events | 4 |
-
-# | Medium-severity candidate events | 42 |
-
-# | Invalid temperature readings | 15 |
-
-# | Historical proxy events detected by Isolation Forest | 2/2 |
-
-# | Historical proxy events detected by Z-score baseline | 0/2 |
-
-# 
-
-# \### Major Observations
-
-# 
-
-# \- September 29: Abnormal battery voltage excursions.
-
-# \- October 7: Thermal excursions reaching 41.65°C.
-
-# \- October 9: Sustained multivariate deviation following a documented reboot, with causality unconfirmed.
-
-# \- October 12: Sustained low battery voltage and state of charge during discharge.
-
-# \- October 15: Recurring deviations potentially associated with orbital conditions and declining battery performance.
-
-# 
-
-# \### Persistent Battery Health
-
-# 
-
-# Persistent warnings began on October 7 and continued through October 15.
-
-# 
-
-# Compared with the reference eclipse baseline, October 15 showed:
-
-# 
-
-# \- Median battery voltage decline: 0.607 V.
-
-# \- Median state-of-charge decline: 4.32 percentage points.
-
-# \- Relatively stable median discharge current.
-
-# 
-
-# These observations warrant investigation of battery capacity, charging efficiency, energy balance and telemetry calibration.
-
-# 
-
-# \## Historical Validation
-
-# 
-
-# | Metric | Isolation Forest | Robust Z-score |
-
-# |---|---:|---:|
-
-# | Proxy accuracy | 96.23% | 98.26% |
-
-# | Proxy precision | 3.57% | 0% |
-
-# | Proxy recall | 4.60% | 0% |
-
-# | Proxy F1-score | 4.02% | 0% |
-
-# | ROC-AUC | 0.6499 | 0.6193 |
-
-# | Historical events detected | 2/2 | 0/2 |
-
-# 
-
-# The historical experiment uses limited proxy labels and a separate historical model configuration. These metrics do not represent the accuracy of the final detection-period model.
-
-# 
-
-# An additional subsystem-specific detector was evaluated but rejected because it reduced event coverage. Combining it with the historical Isolation Forest increased the unlabelled alert rate without improving event coverage.
-
-# 
-
-# \## Limitations
-
-# 
-
-# \- Detection-period ground-truth labels are unavailable.
-
-# \- Historical validation includes only two labelled events.
-
-# \- Point-level recall is limited.
-
-# \- SAFE mode has insufficient post-firmware baseline data for ML scoring.
-
-# \- Unlabelled alerts cannot be classified as confirmed false positives.
-
-# \- Severity classifications and suspected causes are provisional.
-
-# \- Regime-matched deviations provide descriptive evidence rather than causal feature attribution.
-
-# \- Orbital phase and operational changes may contribute to recurring anomalies.
-
-# \- The detection-period results informed exploratory refinements; they are not an untouched independent test.
-
-# 
-
-# \## Operator Recommendations
-
-# 
-
-# \- Investigate voltage regulation and thermal control excursions.
-
-# \- Review reboot-related telemetry and calibration changes.
-
-# \- Monitor eclipse-specific voltage and state-of-charge trends.
-
-# \- Compare battery performance across matched orbital conditions.
-
-# \- Investigate charging efficiency and available battery capacity.
-
-# \- Obtain operator-confirmed event labels for future model validation.
-
-# 
-
-# \## Conclusion
-
-# 
-
-# The framework combines statistical anomaly detection, engineering knowledge and temporal health monitoring to identify both transient deviations and persistent battery performance changes.
-
-# 
-
-# The resulting candidate events are intended to support operator investigation rather than provide autonomous fault diagnosis.
-
+The pipeline is intended to support human investigation, not autonomous fault diagnosis.

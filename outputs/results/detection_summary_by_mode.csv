@@ -1,0 +1,4 @@
+mode,readings,scored_readings,anomalies,anomaly_rate_pct,mean_score,model_status
+NOMINAL,25012,25012,2284.0,9.131616823924517,-0.04952256224684411,scored
+PAYLOAD,848,848,57.0,6.721698113207547,-0.06896642687473661,scored
+SAFE,360,0,0.0,,,not_scored_no_post_change_baseline

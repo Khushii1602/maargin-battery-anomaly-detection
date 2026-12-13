@@ -14,7 +14,7 @@ A hybrid telemetry monitoring pipeline for identifying transient battery anomali
 | Hybrid flagged readings | 3,052 |
 | Candidate events | 46 |
 | High / medium severity candidates | 4 / 42 |
-| Invalid temperature readings | 15 |
+| Invalid temperature readings (reported separately) | 15 |
 
 All events and severity assignments are provisional, not confirmed faults.
 
@@ -23,11 +23,11 @@ All events and severity assignments are provisional, not confirmed faults.
 1. **Preprocessing:** identify invalid measurements, preserve telemetry gaps and account for operational changes.
 2. **Feature engineering:** construct gap-aware lag, difference, rolling-statistic and physics-informed features.
 3. **Baseline selection:** use clean post-firmware development samples, separated by operating mode.
-4. **Detection:** combine mode-specific Isolation Forest scores with engineering threshold checks.
+4. **Detection:** combine mode-specific Isolation Forest flags (the lowest 1st-percentile training-score threshold) with independent engineering threshold checks; a reading is a hybrid alert if either source flags it.
 5. **Event aggregation:** consolidate flagged readings into candidate events and assign provisional severity.
 6. **Interpretation:** compare event measurements with matched operating regimes and monitor persistent eclipse-specific voltage and state-of-charge changes.
 
-The development period is September 1–25, 2026; the detection period is September 26–October 15, 2026. Telemetry is sampled at one-minute intervals. The final ML models use post-firmware development data; SAFE mode is not ML-scored because a suitable baseline is unavailable.
+The development period is September 1–25, 2026; the detection period is September 26–October 15, 2026. Telemetry is sampled at one-minute intervals. The final ML models use post-firmware development data beginning September 23 at 00:05 UTC. The current training outputs contain 3,943 clean NOMINAL baseline readings and only 132 PAYLOAD baseline readings. PAYLOAD results should therefore be treated as exploratory and interpreted cautiously. SAFE mode is not ML-scored because it has no suitable post-firmware baseline. Invalid thermistor readings are exported separately and are not counted as hybrid anomaly alerts.
 
 ## Findings
 
@@ -88,7 +88,7 @@ cd maargin-battery-anomaly-detection
 python -m pip install -r requirements.txt
 ```
 
-Place the original assignment files (`telemetry.csv`, `labels_train.csv`, `ops_notes.md`) in `data/raw/`. The supplied inputs are excluded from the current repository tree as a redistribution precaution.
+Place `telemetry.csv` and `labels_train.csv` in `data/raw/` (create the folder if needed). The script reads these two files. Keep `ops_notes.md` alongside them for manual operational interpretation; it is not parsed by the current scripts. The supplied assignment inputs are excluded from this public repository.
 
 Run from the repository root:
 
@@ -99,7 +99,7 @@ python validate_subsystems.py
 python explain_events.py
 ```
 
-The fourth notebook also runs the canonical scripts in sequence. The scripts are the authoritative final implementation. Dependencies are currently unpinned.
+The notebook `notebooks/04_model_training_and_detection.ipynb` runs the four scripts in sequence and displays their outputs. The scripts are the authoritative implementation. `run_model.py` validates the required input files, timestamp coverage and training-label date range before modelling. It writes the event register, per-mode summary, persistent-health CSV and diagnostic figures, including `battery_health_by_regime.png`. `explain_events.py` writes the separate descriptive event explanations. Dependencies are currently unpinned; install them in a clean virtual environment.
 
 ## Deliverables
 
@@ -118,4 +118,4 @@ Detection-period labels are unavailable, and exploratory refinements were inform
 
 The recommended next steps are to investigate voltage regulation and thermal control, review reboot-related telemetry, compare matched orbital conditions, and assess battery energy balance and capacity. Operator-confirmed labels would support subsequent validation and threshold calibration.
 
-The pipeline is intended to support human investigation, not autonomous fault diagnosis.
+The pipeline is intended to support human investigation, not autonomous fault diagnosis. The 46 events are candidate groups, not 46 confirmed battery failures. The historical proxy experiment covers only two labelled events, and the detection period has no ground-truth labels. Reported alert rates and event counts are descriptive outputs, not validated production performance.

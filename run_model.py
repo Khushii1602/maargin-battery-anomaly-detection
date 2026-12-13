@@ -25,13 +25,37 @@ DETECTION_START = TRAIN_END
 DETECTION_END = pd.Timestamp('2026-10-16 00:00:00', tz='UTC')
 
 # 1. Load and validate source data
+# The assignment data are intentionally not committed to this public repository.
+# Fail early with exact file locations instead of an opaque pandas FileNotFoundError.
+required_input_files = [RAW / 'telemetry.csv', RAW / 'labels_train.csv']
+missing_input_files = [str(path.relative_to(ROOT)) for path in required_input_files if not path.exists()]
+if missing_input_files:
+    raise FileNotFoundError(
+        "Missing assignment input file(s): " + ", ".join(missing_input_files) +
+        "\\nDownload the supplied Maargin files and place telemetry.csv and "
+        "labels_train.csv in data/raw/ (create the folder if needed). "
+        "See the README 'Reproduce the analysis' section. "
+        "ops_notes.md is operational reference material and is not read by this script."
+    )
 raw = pd.read_csv(RAW / 'telemetry.csv')
 labels = pd.read_csv(RAW / 'labels_train.csv')
+required_label_columns = {'start_utc', 'end_utc'}
+missing_label_columns = required_label_columns - set(labels.columns)
+if missing_label_columns:
+    raise ValueError(f"Missing required label columns: {sorted(missing_label_columns)}")
 required = {'timestamp_utc','mode','batt_voltage_V','batt_current_A','batt_temp_C','soc_pct','solar_array_current_A','panel_temp_C'}
 missing = required - set(raw.columns)
 if missing: raise ValueError(f'Missing required telemetry columns: {sorted(missing)}')
 raw['timestamp_utc'] = pd.to_datetime(raw['timestamp_utc'], utc=True, errors='coerce')
 raw = raw.dropna(subset=['timestamp_utc']).sort_values('timestamp_utc').drop_duplicates('timestamp_utc').reset_index(drop=True)
+if raw.empty:
+    raise ValueError('No valid telemetry timestamps remain after parsing timestamp_utc.')
+if raw.timestamp_utc.min() > TRAIN_START or raw.timestamp_utc.max() < DETECTION_END - pd.Timedelta(minutes=1):
+    raise ValueError(
+        f"Telemetry must span the full assignment window {TRAIN_START} through "
+        f"{DETECTION_END - pd.Timedelta(minutes=1)} UTC; found "
+        f"{raw.timestamp_utc.min()} through {raw.timestamp_utc.max()}."
+    )
 for c in raw.columns:
     if c not in ('timestamp_utc','mode'):
         raw[c] = pd.to_numeric(raw[c], errors='coerce')
@@ -45,8 +69,14 @@ else:
     raw['eclipse_flag_missing'] = 1
     raw['eclipse_flag'] = -1
 
-labels['start_utc'] = pd.to_datetime(labels['start_utc'], utc=True)
-labels['end_utc'] = pd.to_datetime(labels['end_utc'], utc=True)
+labels['start_utc'] = pd.to_datetime(labels['start_utc'], utc=True, errors='coerce')
+labels['end_utc'] = pd.to_datetime(labels['end_utc'], utc=True, errors='coerce')
+if labels[['start_utc', 'end_utc']].isna().any().any():
+    raise ValueError('Training labels contain invalid start_utc or end_utc timestamps.')
+if (labels['end_utc'] < labels['start_utc']).any():
+    raise ValueError('Training labels contain an end_utc earlier than start_utc.')
+if ((labels['start_utc'] < TRAIN_START) | (labels['end_utc'] >= TRAIN_END)).any():
+    raise ValueError('Training labels must fall entirely within 2026-09-01 through 2026-09-25 UTC; detection-period labels must not be used.')
 
 # 2. Causal feature engineering: all rolling features use current/past data only.
 df = raw.copy()
@@ -249,5 +279,29 @@ health['soc_drop_pct_points']=bs-health.soc_median
 health['daily_warning']=(health.voltage_drop_V>.30)&(health.soc_drop_pct_points>2)&(health.readings>=100)
 health['persistent_warning']=health.daily_warning.rolling(3,min_periods=3).sum().eq(3)
 health.to_csv(RESULTS/'persistent_battery_health.csv',index=False)
+
+# Recreate the persistent-health figure from the same data as the CSV.
+# Both panels are restricted to NOMINAL eclipse observations for regime matching.
+fig, ax1 = plt.subplots(figsize=(13, 5))
+ax1.plot(health['date'], health['voltage_median'], marker='o', lw=1.8,
+         label='Daily median battery voltage (V)')
+ax1.axhline(bv, ls='--', lw=1.2, label=f'Reference median: {bv:.3f} V')
+ax1.set_ylabel('Battery voltage (V)')
+ax1.set_xlabel('Date (UTC)')
+ax1.grid(alpha=.25)
+ax2 = ax1.twinx()
+ax2.plot(health['date'], health['soc_median'], marker='s', lw=1.5,
+         label='Daily median state of charge (%)')
+ax2.axhline(bs, ls=':', lw=1.2, label=f'Reference median: {bs:.2f}%')
+ax2.set_ylabel('State of charge (%)')
+lines1, labels1 = ax1.get_legend_handles_labels()
+lines2, labels2 = ax2.get_legend_handles_labels()
+ax1.legend(lines1 + lines2, labels1 + labels2, loc='best', fontsize=8)
+ax1.set_title('NOMINAL mode — eclipse battery-health trend (descriptive)')
+fig.autofmt_xdate()
+fig.tight_layout()
+fig.savefig(FIGURES/'battery_health_by_regime.png', dpi=180)
+plt.close(fig)
+
 print('PERSISTENT BATTERY HEALTH MONITORING',bv,bs)
 print(health.round(3).to_string(index=False))

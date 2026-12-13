@@ -39,6 +39,8 @@ The development period is September 1–25, 2026; the detection period is Septem
 | Oct 12 | Sustained discharge event with voltage reaching 26.521 V and SOC reaching 71.21% |
 | Oct 15 | Recurring deviations potentially associated with orbital conditions |
 
+No candidate event met the event-register criteria on September 26–28; this is not proof that every telemetry reading in that interval was nominal.
+
 Persistent battery-health warnings occurred on nine consecutive days, October 7–15. By October 15, median eclipse voltage had declined by 0.607 V and median SOC by 4.32 percentage points relative to the reference baseline, while median discharge current remained relatively stable.
 
 ![Battery health by operating regime](outputs/figures/battery_health_by_regime.png)
@@ -106,6 +108,7 @@ The notebook `notebooks/04_model_training_and_detection.ipynb` runs the four scr
 | Artifact | Description |
 | :--- | :--- |
 | [Technical report](report/Khushi_Jha_Maargin_Report.docx) | Methodology, findings, event register and operator recommendations |
+| [Persistent-health figure](outputs/figures/battery_health_by_regime.png) | Eclipse-regime voltage and state-of-charge trend |
 | [Candidate events](outputs/results/candidate_events.csv) | Start/end times, severity and suspected causes |
 | [Event explanations](outputs/results/event_explanations.csv) | Regime-matched descriptive evidence |
 | [Persistent battery health](outputs/results/persistent_battery_health.csv) | Daily eclipse-specific health indicators |
